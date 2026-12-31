@@ -9,14 +9,21 @@ import { registerCommands } from './commands';
 import { registerCallbackHandlers } from './handlers/callbackHandler';
 import { registerTextHandler } from './handlers/textHandler';
 import {
+  escapeHtml,
   formatEliminationContinueMessage,
+  formatLobbyMessage,
   formatNoWinnerMessage,
+  formatStartedGameMessage,
+  formatValidTurnMessage,
   formatWinnerMessage,
 } from './formatters/messages';
+import { buildLobbyKeyboard } from './formatters/keyboards';
+import { isTelegramGroupChatId, type TelegramGameNotifier } from '../http/apiRouter';
 
 export interface BotDependencies {
   botToken: string;
   turnDurationSeconds: number;
+  miniAppUrl?: string;
   gameService: GameService;
   inviteService: InviteService;
   turnService: TurnService;
@@ -39,6 +46,7 @@ export function createBot(deps: BotDependencies): Telegraf {
     inviteService: deps.inviteService,
     leaderboardService: deps.leaderboardService,
     turnDurationSeconds: deps.turnDurationSeconds,
+    miniAppUrl: deps.miniAppUrl,
   });
 
   registerCallbackHandlers(bot, deps.gameService);
@@ -47,11 +55,99 @@ export function createBot(deps: BotDependencies): Telegraf {
   return bot;
 }
 
+export function createTelegramNotifier(bot: Telegraf, miniAppUrl?: string): TelegramGameNotifier {
+  return {
+    onLobbyUpdated: async (lobby) => {
+      if (!isTelegramGroupChatId(lobby.game.chat_id)) return;
+      await bot.telegram.sendMessage(lobby.game.chat_id, formatLobbyMessage(lobby), {
+        parse_mode: 'HTML',
+        ...buildLobbyKeyboard(lobby, miniAppUrl),
+      });
+    },
+    onGameStarted: async (started) => {
+      if (!isTelegramGroupChatId(started.game.chat_id)) return;
+      await bot.telegram.sendMessage(started.game.chat_id, formatStartedGameMessage(started), {
+        parse_mode: 'HTML',
+      });
+    },
+    onGameCancelled: async (chatId, cancelledByName) => {
+      if (!isTelegramGroupChatId(chatId)) return;
+      await bot.telegram.sendMessage(
+        chatId,
+        `🛑 The waiting game was cancelled by ${escapeHtml(cancelledByName)}. Invite link has been revoked.`,
+        { parse_mode: 'HTML' }
+      );
+    },
+    onTurnOutcome: async (chatId, outcome) => {
+      if (!isTelegramGroupChatId(chatId)) return;
+      switch (outcome.type) {
+        case 'valid':
+          await bot.telegram.sendMessage(
+            chatId,
+            formatValidTurnMessage({
+              player: outcome.player,
+              newWord: outcome.newWord,
+              wordSequence: outcome.wordSequence,
+              nextPlayer: outcome.nextPlayer,
+              turnDurationSeconds: outcome.game.turn_duration_seconds,
+            }),
+            { parse_mode: 'HTML' }
+          );
+          return;
+        case 'eliminated_continue':
+          await bot.telegram.sendMessage(
+            chatId,
+            formatEliminationContinueMessage({
+              eliminatedPlayer: outcome.eliminatedPlayer,
+              reason: outcome.reason,
+              validationFailure: outcome.validationFailure,
+              wordSequence: outcome.wordSequence,
+              nextPlayer: outcome.nextPlayer,
+              turnDurationSeconds: outcome.game.turn_duration_seconds,
+            }),
+            { parse_mode: 'HTML' }
+          );
+          return;
+        case 'eliminated_winner':
+          await bot.telegram.sendMessage(
+            chatId,
+            formatWinnerMessage({
+              eliminatedPlayer: outcome.eliminatedPlayer,
+              reason: outcome.reason,
+              validationFailure: outcome.validationFailure,
+              winner: outcome.winner,
+              wordSequence: outcome.wordSequence,
+              totalPlayers: outcome.totalPlayers,
+            }),
+            { parse_mode: 'HTML' }
+          );
+          return;
+        case 'eliminated_no_winner':
+          await bot.telegram.sendMessage(
+            chatId,
+            formatNoWinnerMessage({
+              eliminatedPlayer: outcome.eliminatedPlayer,
+              reason: outcome.reason,
+              validationFailure: outcome.validationFailure,
+              wordSequence: outcome.wordSequence,
+              totalPlayers: outcome.totalPlayers,
+            }),
+            { parse_mode: 'HTML' }
+          );
+          return;
+      }
+    },
+  };
+}
+
 export async function sendTimeoutNotification(
   bot: Telegraf,
   outcome: TimeoutOutcome
 ): Promise<void> {
   const chatId = outcome.game.chat_id;
+  if (!isTelegramGroupChatId(chatId)) {
+    return;
+  }
 
   switch (outcome.type) {
     case 'timeout_continue':

@@ -68,5 +68,6 @@ export interface LeaderboardEntryRow {
   first_name: string;
   wins: string;
   games_played: string;
+  best_chain: string;
   avg_words: string;
 }

@@ -22,6 +22,8 @@ import type { GameSession } from '../types/game';
 interface ArenaViewProps {
   session: GameSession;
   currentUserId: string;
+  currentTelegramId?: string | null;
+  isLiveBackend: boolean;
   onSubmitAnswer: (rawAnswer: string) => void;
   onPlayAgain: () => void;
   onOpenLeaderboard: () => void;
@@ -31,6 +33,8 @@ interface ArenaViewProps {
 export function ArenaView({
   session,
   currentUserId,
+  currentTelegramId,
+  isLiveBackend,
   onSubmitAnswer,
   onPlayAgain,
   onOpenLeaderboard,
@@ -50,10 +54,14 @@ export function ArenaView({
       ? session.players.find((p) => p.turnOrder === session.currentTurnOrder) ?? null
       : null;
 
-  const isMyTurn =
-    session.status === 'playing' &&
-    currentPlayer !== null &&
-    currentPlayer.userId === currentUserId;
+  const isMe = (player: { userId: string; telegramId?: string } | null) => {
+    if (!player) return false;
+    return isLiveBackend && currentTelegramId && player.telegramId
+      ? player.telegramId === currentTelegramId
+      : player.userId === currentUserId;
+  };
+
+  const isMyTurn = session.status === 'playing' && isMe(currentPlayer);
 
   const expectedCount = session.wordSequence.length + 1;
   const winner = session.winnerId
@@ -139,9 +147,7 @@ export function ArenaView({
                 <div className="space-y-1">
                   <span className="chip-lime">Game Complete</span>
                   <h1 className="text-2xl font-bold text-ink sm:text-3xl">
-                    {winner.userId === currentUserId
-                      ? 'You won the round!'
-                      : `${winner.firstName} wins!`}
+                    {isMe(winner) ? 'You won the round!' : `${winner.firstName} wins!`}
                   </h1>
                   <p className="text-xs text-ink/65">
                     Outlasted {session.players.length - 1} rival(s) with a{' '}
@@ -312,7 +318,7 @@ export function ArenaView({
                   }`}
                 >
                   {player.firstName}
-                  {player.userId === currentUserId ? ' (You)' : ''}
+                  {isMe(player) ? ' (You)' : ''}
                 </div>
                 <div className="text-[10px] font-medium text-ink/50">
                   {isWinner

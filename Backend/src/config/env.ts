@@ -43,6 +43,12 @@ const envSchema = z
     TIMEOUT_SWEEP_INTERVAL_MS: z.coerce.number().int().min(250).max(10000).default(1000),
     RANDOMIZE_TURN_ORDER: booleanString(true),
     REJECT_DUPLICATE_WORDS: booleanString(true),
+    CORS_ORIGIN: z.string().optional().transform((val) => val?.trim() || '*'),
+    MINI_APP_URL: z
+      .string()
+      .optional()
+      .transform((val) => val?.trim().replace(/\/+$/, '') || undefined)
+      .refine((val) => !val || /^https:\/\/.+/.test(val), 'MINI_APP_URL must be an HTTPS URL'),
   })
   .superRefine((data, ctx) => {
     if (data.MIN_PLAYERS > data.MAX_PLAYERS) {

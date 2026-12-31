@@ -81,16 +81,21 @@ export function loadGuestProfile(): PlayerProfile {
   try {
     const raw = localStorage.getItem(PROFILE_KEY);
     if (raw) {
-      return JSON.parse(raw) as PlayerProfile;
+      const parsed = JSON.parse(raw) as PlayerProfile;
+      // Clear previously auto-generated "Player123" placeholder names
+      if (!parsed.isTelegramUser && /^Player\d{3}$/.test(parsed.firstName)) {
+        parsed.firstName = 'Guest';
+        saveGuestProfile(parsed);
+      }
+      return parsed;
     }
   } catch {
     // Ignore storage errors
   }
-  const suffix = Math.floor(100 + Math.random() * 900);
   const profile: PlayerProfile = {
     id: `guest_${Date.now().toString(36)}`,
-    telegramId: `0${suffix}`,
-    firstName: `Player${suffix}`,
+    telegramId: '0',
+    firstName: 'Guest',
     username: null,
     isTelegramUser: false,
   };

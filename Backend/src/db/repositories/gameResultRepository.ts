@@ -55,6 +55,7 @@ export async function getLeaderboard(
          u.first_name,
          COUNT(*) FILTER (WHERE gr.winner_id = u.id)::text AS wins,
          COUNT(DISTINCT gr.game_id)::text AS games_played,
+         COALESCE(MAX(gr.final_word_count), 0)::text AS best_chain,
          COALESCE(AVG(gr.final_word_count), 0)::numeric(10,1)::text AS avg_words
        FROM game_players gp
        INNER JOIN game_results gr ON gr.game_id = gp.game_id
@@ -72,6 +73,7 @@ export async function getLeaderboard(
          u.first_name,
          COUNT(*) FILTER (WHERE gr.winner_id = u.id)::text AS wins,
          COUNT(DISTINCT gr.game_id)::text AS games_played,
+         COALESCE(MAX(gr.final_word_count), 0)::text AS best_chain,
          COALESCE(AVG(gr.final_word_count), 0)::numeric(10,1)::text AS avg_words
        FROM game_players gp
        INNER JOIN game_results gr ON gr.game_id = gp.game_id

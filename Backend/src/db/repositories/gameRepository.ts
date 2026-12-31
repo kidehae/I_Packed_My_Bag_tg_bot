@@ -120,6 +120,45 @@ export async function findPlayingGamesCount(db: DbQueryable): Promise<number> {
   return Number(result.rows[0]?.count ?? 0);
 }
 
+export async function listRecentGames(
+  db: DbQueryable,
+  limit = 20
+): Promise<GameRow[]> {
+  const safeLimit = Math.max(1, Math.min(limit, 50));
+  const result = await db.query<GameRow>(
+    `SELECT * FROM games
+     WHERE status IN ('waiting', 'playing', 'finished')
+     ORDER BY
+       CASE status
+         WHEN 'playing' THEN 0
+         WHEN 'waiting' THEN 1
+         ELSE 2
+       END ASC,
+       created_at DESC
+     LIMIT $1`,
+    [safeLimit]
+  );
+  return result.rows;
+}
+
+export async function findGameByIdOrPrefix(
+  db: DbQueryable,
+  idOrPrefix: string
+): Promise<GameRow | null> {
+  const clean = idOrPrefix.trim().toLowerCase();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(clean)) {
+    return findGameById(db, clean);
+  }
+  if (/^[0-9a-f]{6,12}$/.test(clean)) {
+    const result = await db.query<GameRow>(
+      `SELECT * FROM games WHERE id::text LIKE $1 ORDER BY created_at DESC LIMIT 1`,
+      [`${clean}%`]
+    );
+    return result.rows[0] ?? null;
+  }
+  return null;
+}
+
 export async function startGameState(
   db: DbQueryable,
   gameId: string,

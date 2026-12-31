@@ -16,6 +16,7 @@ export interface PlayerProfile {
 export interface GamePlayer {
   id: string;
   userId: string;
+  telegramId?: string;
   firstName: string;
   username: string | null;
   turnOrder: number | null;
@@ -30,7 +31,7 @@ export interface GameSettings {
   turnDurationSeconds: number;
   minPlayers: number;
   maxPlayers: number;
-  memoryMode: boolean; // Hides previous words during active turn for extra challenge
+  memoryMode: boolean;
   rejectDuplicateWords: boolean;
   randomizeTurnOrder: boolean;
 }
@@ -47,10 +48,13 @@ export interface RoundEvent {
 export interface GameSession {
   id: string;
   code: string;
+  chatId?: string;
+  source?: 'telegram' | 'web' | 'local';
   inviteToken: string;
   inviteLink: string;
   chatTitle: string;
   hostId: string;
+  hostTelegramId?: string | null;
   status: GameStatus;
   players: GamePlayer[];
   currentTurnOrder: number | null;
@@ -66,6 +70,7 @@ export interface GameSession {
 export interface LeaderboardEntry {
   rank: number;
   userId: string;
+  telegramId?: string;
   firstName: string;
   username: string | null;
   wins: number;

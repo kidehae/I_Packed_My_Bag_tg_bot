@@ -4,7 +4,7 @@ import { GameError } from '../../services/errors';
 import type { GameService, TelegramUserInput } from '../../services/gameService';
 import { extractInviteToken, type InviteService } from '../../services/inviteService';
 import type { LeaderboardService } from '../../services/leaderboardService';
-import { buildLobbyKeyboard } from '../formatters/keyboards';
+import { buildLobbyKeyboard, buildWelcomeKeyboard } from '../formatters/keyboards';
 import {
   escapeHtml,
   formatLeaderboardMessage,
@@ -19,6 +19,7 @@ export interface CommandDependencies {
   inviteService: InviteService;
   leaderboardService: LeaderboardService;
   turnDurationSeconds: number;
+  miniAppUrl?: string;
 }
 
 function isGroupChat(ctx: Context): boolean {
@@ -75,7 +76,7 @@ export function registerCommands(bot: Telegraf, deps: CommandDependencies): void
         try {
           await ctx.telegram.sendMessage(lobby.game.chat_id, formatLobbyMessage(lobby), {
             parse_mode: 'HTML',
-            ...buildLobbyKeyboard(lobby),
+            ...buildLobbyKeyboard(lobby, deps.miniAppUrl),
           });
         } catch (notifyErr) {
           logger.warn('Could not notify group chat after invite join', {
@@ -91,7 +92,11 @@ export function registerCommands(bot: Telegraf, deps: CommandDependencies): void
         return;
       }
 
-      await ctx.reply(formatWelcomeMessage(), { parse_mode: 'HTML' });
+      const welcomeKb = buildWelcomeKeyboard(deps.miniAppUrl);
+      await ctx.reply(formatWelcomeMessage(), {
+        parse_mode: 'HTML',
+        ...(welcomeKb ?? {}),
+      });
     } catch (err) {
       await handleError(ctx, err);
     }
@@ -123,7 +128,7 @@ export function registerCommands(bot: Telegraf, deps: CommandDependencies): void
 
       await ctx.reply(formatLobbyMessage(lobby), {
         parse_mode: 'HTML',
-        ...buildLobbyKeyboard(lobby),
+        ...buildLobbyKeyboard(lobby, deps.miniAppUrl),
       });
     } catch (err) {
       await handleError(ctx, err);
@@ -147,7 +152,7 @@ export function registerCommands(bot: Telegraf, deps: CommandDependencies): void
 
       await ctx.reply(formatLobbyMessage(lobby), {
         parse_mode: 'HTML',
-        ...buildLobbyKeyboard(lobby),
+        ...buildLobbyKeyboard(lobby, deps.miniAppUrl),
       });
     } catch (err) {
       await handleError(ctx, err);
@@ -172,7 +177,7 @@ export function registerCommands(bot: Telegraf, deps: CommandDependencies): void
         `👋 ${escapeHtml(user.firstName)} left the lobby.\n\n${formatLobbyMessage(lobby)}`,
         {
           parse_mode: 'HTML',
-          ...buildLobbyKeyboard(lobby),
+          ...buildLobbyKeyboard(lobby, deps.miniAppUrl),
         }
       );
     } catch (err) {
