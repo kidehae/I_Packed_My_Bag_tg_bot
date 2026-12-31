@@ -8,7 +8,13 @@ import {
   pruneOldUpdates,
   releaseUpdateId,
 } from './db/repositories/processedUpdateRepository';
-import { createBot, registerBotCommandsMenu, sendTimeoutNotification } from './bot/createBot';
+import {
+  createBot,
+  createTelegramNotifier,
+  registerBotCommandsMenu,
+  sendTimeoutNotification,
+} from './bot/createBot';
+import { createApiRouter } from './http/apiRouter';
 import { createApp, WEBHOOK_PATH } from './http/createApp';
 import { TimeoutScheduler } from './scheduler/timeoutScheduler';
 import { GameService, gameServiceConfigFromEnv } from './services/gameService';
@@ -45,10 +51,24 @@ async function main(): Promise<void> {
   const bot = createBot({
     botToken: env.BOT_TOKEN,
     turnDurationSeconds: env.TURN_DURATION_SECONDS,
+    miniAppUrl: env.MINI_APP_URL,
     gameService,
     inviteService,
     turnService,
     leaderboardService,
+  });
+
+  const apiRouter = createApiRouter({
+    pool,
+    botToken: env.BOT_TOKEN,
+    botUsername: env.BOT_USERNAME,
+    turnDurationSeconds: env.TURN_DURATION_SECONDS,
+    miniAppUrl: env.MINI_APP_URL,
+    gameService,
+    inviteService,
+    turnService,
+    leaderboardService,
+    notifier: createTelegramNotifier(bot, env.MINI_APP_URL),
   });
 
   await registerBotCommandsMenu(bot).catch((err) => {
@@ -69,6 +89,8 @@ async function main(): Promise<void> {
 
   const app = createApp({
     webhookSecret: env.WEBHOOK_SECRET,
+    corsOrigin: env.CORS_ORIGIN,
+    apiRouter,
     handleUpdate: async (update) => {
       await bot.handleUpdate(update);
     },

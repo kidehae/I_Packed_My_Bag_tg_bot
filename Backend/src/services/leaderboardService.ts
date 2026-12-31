@@ -3,11 +3,13 @@ import { getLeaderboard, getPlayerStats } from '../db/repositories/gameResultRep
 
 export interface LeaderboardEntry {
   rank: number;
+  userId: string;
   telegramId: string;
   username: string | null;
   firstName: string;
   wins: number;
   gamesPlayed: number;
+  bestChain: number;
   avgWords: number;
 }
 
@@ -21,11 +23,13 @@ export class LeaderboardService {
     const rows = await getLeaderboard(this.pool, options);
     return rows.map((row, idx) => ({
       rank: idx + 1,
+      userId: row.user_id,
       telegramId: row.telegram_id,
       username: row.username,
       firstName: row.first_name,
       wins: Number(row.wins),
       gamesPlayed: Number(row.games_played),
+      bestChain: Number(row.best_chain),
       avgWords: Number(row.avg_words),
     }));
   }

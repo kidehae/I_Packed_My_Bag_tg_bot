@@ -8,6 +8,7 @@ interface HeaderProps {
   profile: PlayerProfile;
   onRename: (name: string) => void;
   isTelegram: boolean;
+  isBackendConnected: boolean;
   hasActiveGame: boolean;
   gameStatus?: GameStatus;
 }
@@ -18,6 +19,7 @@ export function Header({
   profile,
   onRename,
   isTelegram,
+  isBackendConnected,
   hasActiveGame,
   gameStatus,
 }: HeaderProps) {
@@ -64,11 +66,15 @@ export function Header({
             <div className="flex items-center gap-1.5 text-[11px] font-medium">
               <span
                 className={`inline-block h-1.5 w-1.5 rounded-full ${
-                  isTelegram ? 'bg-lime' : 'bg-violet'
+                  isBackendConnected ? 'bg-lime' : 'bg-ink/35'
                 }`}
               />
-              <span className="text-ink/60">
-                {isTelegram ? 'Telegram Mini App' : 'Web Arena'}
+              <span className={isBackendConnected ? 'text-ink/70' : 'text-ink/45'}>
+                {isBackendConnected
+                  ? isTelegram
+                    ? 'Telegram Mini App'
+                    : 'Online'
+                  : 'Offline'}
               </span>
             </div>
           </div>

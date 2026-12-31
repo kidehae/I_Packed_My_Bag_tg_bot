@@ -2,17 +2,11 @@ import { useState } from 'react';
 import {
   ArrowRight,
   Bot,
-  Brain,
   Link2,
   Plus,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Timer,
   Trophy,
-  Users,
 } from 'lucide-react';
-import { BOT_USERNAME } from '../services/api';
+import type { ApiGamePayload } from '../services/api';
 import { extractInviteToken } from '../services/localGameEngine';
 import type { LeaderboardEntry } from '../types/game';
 
@@ -22,7 +16,10 @@ interface HomeViewProps {
   onJoinInvite: (token: string) => void;
   onOpenLeaderboard: () => void;
   onOpenRules: () => void;
+  onOpenLiveGame: (game: ApiGamePayload) => void;
   topEntry?: LeaderboardEntry;
+  liveGames: ApiGamePayload[];
+  isBackendConnected: boolean;
   activeSessionCode?: string | null;
   onResumeSession?: () => void;
 }
@@ -33,7 +30,10 @@ export function HomeView({
   onJoinInvite,
   onOpenLeaderboard,
   onOpenRules,
+  onOpenLiveGame,
   topEntry,
+  liveGames,
+  isBackendConnected,
   activeSessionCode,
   onResumeSession,
 }: HomeViewProps) {
@@ -50,33 +50,6 @@ export function HomeView({
     setInviteError(null);
     onJoinInvite(token);
   };
-
-  const features = [
-    {
-      icon: Timer,
-      title: '15s Rapid Turns',
-      desc: 'Beat the countdown or get eliminated instantly.',
-      accent: 'text-lime bg-lime/10 border-lime/25',
-    },
-    {
-      icon: Brain,
-      title: 'Memory Chain Mode',
-      desc: 'Optionally hide the bag to test pure recall.',
-      accent: 'text-violet-bright bg-violet/15 border-violet/30',
-    },
-    {
-      icon: Users,
-      title: '2–10 Player Lobbies',
-      desc: 'Play with Telegram friends or smart bot rivals.',
-      accent: 'text-lime bg-lime/10 border-lime/25',
-    },
-    {
-      icon: ShieldCheck,
-      title: 'Instant Validation',
-      desc: 'Exact order checked case-insensitively every turn.',
-      accent: 'text-violet-bright bg-violet/15 border-violet/30',
-    },
-  ];
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -104,14 +77,6 @@ export function HomeView({
 
         <div className="relative z-10 grid gap-8 lg:grid-cols-[1.25fr_0.75fr] lg:items-center">
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="chip-lime">
-                <Sparkles className="h-3 w-3" />
-                Live Memory Arena
-              </span>
-              <span className="chip-violet">Telegram + Web</span>
-            </div>
-
             <h1 className="text-3xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl">
               Remember every word.{' '}
               <span className="text-lime">Outlast the bag.</span>
@@ -125,11 +90,11 @@ export function HomeView({
             <div className="flex flex-wrap gap-3 pt-1">
               <button type="button" onClick={onCreateLobby} className="btn-primary px-6 py-3.5">
                 <Plus className="h-4 w-4" strokeWidth={2.75} />
-                Create Lobby
+                {isBackendConnected ? 'Create Game' : 'Create Practice Game'}
               </button>
               <button type="button" onClick={onQuickPlay} className="btn-secondary px-6 py-3.5">
                 <Bot className="h-4 w-4" />
-                Quick Play vs Bots
+                Practice vs Bots
               </button>
               <button type="button" onClick={onOpenRules} className="btn-ghost px-5 py-3.5">
                 How to Play
@@ -167,6 +132,61 @@ export function HomeView({
           </div>
         </div>
       </section>
+
+      {/* Live Games (Telegram Groups + Web Lobbies) */}
+      {isBackendConnected && (
+        <section className="surface-card space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink">Active &amp; Recent Games</h2>
+            <span className="chip-muted">{liveGames.length} games</span>
+          </div>
+
+          {liveGames.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/15 bg-obsidian/60 px-4 py-5 text-center text-xs text-ink/55">
+              No games yet. Run <span className="font-mono text-lime">/newgame</span> in
+              Telegram or click <strong>Create Game</strong> above.
+            </div>
+          ) : (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {liveGames.slice(0, 6).map((game) => {
+                const statusBadge =
+                  game.status === 'playing'
+                    ? 'chip-lime'
+                    : game.status === 'waiting'
+                    ? 'chip-violet'
+                    : 'chip-muted';
+
+                return (
+                  <button
+                    key={game.id}
+                    type="button"
+                    onClick={() => onOpenLiveGame(game)}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-obsidian/70 px-4 py-3 text-left transition hover:border-lime/55 hover:bg-obsidian"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={statusBadge}>{game.status}</span>
+                        <span className="font-mono text-[11px] font-bold text-ink/70">
+                          #{game.code}
+                        </span>
+                        <span className="text-[10px] uppercase text-ink/45">
+                          {game.source === 'telegram' ? 'TG Group' : 'Web'}
+                        </span>
+                      </div>
+                      <div className="truncate text-sm font-bold text-ink">{game.chatTitle}</div>
+                      <div className="text-[11px] text-ink/55">
+                        {game.players.length}/{game.settings.maxPlayers} players •{' '}
+                        {game.wordSequence.length} words packed
+                      </div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-lime" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Join by invite + Top rank row */}
       <div className="grid gap-4 md:grid-cols-2">
@@ -242,49 +262,6 @@ export function HomeView({
             </div>
           )}
         </div>
-      </div>
-
-      {/* Feature cards */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {features.map((feat) => {
-          const Icon = feat.icon;
-          return (
-            <div key={feat.title} className="surface-card space-y-2.5 p-4">
-              <div
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${feat.accent}`}
-              >
-                <Icon className="h-4 w-4" />
-              </div>
-              <h3 className="text-sm font-bold text-ink">{feat.title}</h3>
-              <p className="text-xs leading-relaxed text-ink/60">{feat.desc}</p>
-            </div>
-          );
-        })}
-      </section>
-
-      {/* Open in Telegram Bot strip */}
-      <div className="surface-card flex flex-wrap items-center justify-between gap-3 border-violet/30 bg-violet/10 px-5 py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet text-ink">
-            <Send className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="text-sm font-bold text-ink">Prefer playing in a Telegram Group?</div>
-            <div className="text-xs text-ink/65">
-              Add <span className="font-mono text-lime">@{BOT_USERNAME}</span> to your chat and run{' '}
-              <span className="font-mono text-ink">/newgame</span>
-            </div>
-          </div>
-        </div>
-        <a
-          href={`https://t.me/${BOT_USERNAME}`}
-          target="_blank"
-          rel="noreferrer"
-          className="btn-ghost border-violet/45 text-xs hover:border-lime hover:text-lime"
-        >
-          Open @{BOT_USERNAME}
-          <ArrowRight className="h-3.5 w-3.5" />
-        </a>
       </div>
     </div>
   );

@@ -8,6 +8,8 @@ export const WEBHOOK_PATH = '/webhook/telegram';
 
 export interface AppDependencies {
   webhookSecret?: string;
+  corsOrigin?: string;
+  apiRouter?: express.Router;
   handleUpdate: (update: Update) => Promise<void>;
   /**
    * Claims an update_id for idempotent processing (NFR-02).
@@ -42,6 +44,30 @@ export function createApp(deps: AppDependencies): express.Express {
   const app = express();
   app.disable('x-powered-by');
 
+  // CORS support for Web / Telegram Mini App frontend
+  const allowedOrigin = deps.corsOrigin || '*';
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const requestOrigin = req.get('origin');
+    if (allowedOrigin === '*') {
+      res.setHeader('Access-Control-Allow-Origin', requestOrigin || '*');
+    } else {
+      const allowedList = allowedOrigin.split(',').map((o) => o.trim());
+      if (requestOrigin && allowedList.includes(requestOrigin)) {
+        res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+      }
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, X-Telegram-Init-Data, X-Web-Player-Id, X-Web-Player-Name, X-Web-Player-Username'
+    );
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '1mb' }));
 
   // Handle malformed JSON bodies cleanly with 400 Bad Request
@@ -64,6 +90,11 @@ export function createApp(deps: AppDependencies): express.Express {
       service: 'packed-my-bag-bot',
     });
   });
+
+  // Web & Telegram Mini App REST API
+  if (deps.apiRouter) {
+    app.use('/api', deps.apiRouter);
+  }
 
   // SRS 5.2 Telegram Webhook
   app.post(WEBHOOK_PATH, async (req: Request, res: Response) => {
