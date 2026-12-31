@@ -25,16 +25,22 @@ export function buildLobbyKeyboard(lobby: LobbySnapshot, miniAppUrl?: string) {
   }
 
   if (miniAppUrl && lobby.game.invite_token) {
-    const appLink = `${miniAppUrl}?startapp=join_${lobby.game.invite_token}`;
-    buttons.push([Markup.button.webApp('🎮 Open in Mini App', appLink)]);
+    // Note: Telegram Bot API forbids web_app inline buttons inside group chats (BUTTON_TYPE_INVALID),
+    // so use a standard URL button in group lobby messages.
+    const appLink = `${miniAppUrl}?invite=${encodeURIComponent(lobby.game.invite_token)}`;
+    buttons.push([Markup.button.url('🎮 Open Game UI', appLink)]);
   }
 
   return Markup.inlineKeyboard(buttons);
 }
 
-export function buildWelcomeKeyboard(miniAppUrl?: string) {
+export function buildWelcomeKeyboard(miniAppUrl?: string, isPrivateChat = true) {
   if (!miniAppUrl) return undefined;
   return Markup.inlineKeyboard([
-    [Markup.button.webApp('🎮 Open I Packed My Bag UI', miniAppUrl)],
+    [
+      isPrivateChat
+        ? Markup.button.webApp('🎮 Open I Packed My Bag UI', miniAppUrl)
+        : Markup.button.url('🎮 Open I Packed My Bag UI', miniAppUrl),
+    ],
   ]);
 }
