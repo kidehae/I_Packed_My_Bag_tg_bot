@@ -92,7 +92,8 @@ export function registerCommands(bot: Telegraf, deps: CommandDependencies): void
         return;
       }
 
-      const welcomeKb = buildWelcomeKeyboard(deps.miniAppUrl);
+      const isPrivate = ctx.chat?.type === 'private';
+      const welcomeKb = buildWelcomeKeyboard(deps.miniAppUrl, isPrivate);
       await ctx.reply(formatWelcomeMessage(), {
         parse_mode: 'HTML',
         ...(welcomeKb ?? {}),
